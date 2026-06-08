@@ -4,12 +4,12 @@
 abstract final class SupabaseConstants {
   static const String url = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://YOUR_PROJECT.supabase.co',
+    defaultValue: 'https://gnphgwywktugoaepuixc.supabase.co',
   );
 
   static const String anonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue: 'YOUR_ANON_KEY',
+    defaultValue: 'sb_publishable_SuVQqNSOvRZPUZTlS7aYVg_EBBJ3dj4',
   );
 
   // Edge function base path

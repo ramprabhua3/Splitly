@@ -74,7 +74,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
       final response = await ref
           .read(supabaseClientProvider)
           .functions
-          .invoke(SupabaseConstants.exportCsvFunction);
+          .invoke(SupabaseConstants.fnExportCsv);
       setState(() {
         _message = response.status == 200
             ? 'Export ready — check your email'
