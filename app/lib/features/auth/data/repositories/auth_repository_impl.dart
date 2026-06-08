@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:dartz/dartz.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
 import '../../../../core/errors/exceptions.dart';
 import '../../../../core/errors/failures.dart';
@@ -17,7 +18,7 @@ class AuthRepositoryImpl implements AuthRepository {
     try {
       await _remote.requestOtp(phone);
       return const Right(null);
-    } on AuthException catch (e) {
+    } on AppAuthException catch (e) {
       return Left(AuthFailure(e.message));
     } on NetworkException {
       return const Left(NetworkFailure());
@@ -34,7 +35,7 @@ class AuthRepositoryImpl implements AuthRepository {
       return Right(user);
     } on OtpException catch (e) {
       return Left(OtpFailure(e.message));
-    } on AuthException catch (e) {
+    } on AppAuthException catch (e) {
       return Left(AuthFailure(e.message));
     } on NetworkException {
       return const Left(NetworkFailure());
@@ -44,17 +45,19 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<Either<Failure, void>> logout() async {
     try {
-      await _remote.logout();
+      await Supabase.instance.client.auth.signOut();
       return const Right(null);
-    } on AppException catch (e) {
-      return Left(ServerFailure(message: e.message));
+    } catch (e) {
+      return Left(ServerFailure(message: e.toString()));
     }
   }
 
   @override
   Future<Either<Failure, UserEntity?>> getCurrentUser() async {
     try {
-      final user = await _remote.getCurrentUser();
+      final uid = Supabase.instance.client.auth.currentUser?.id;
+      if (uid == null) return const Right(null);
+      final user = await _remote.getUserById(uid);
       return Right(user);
     } on NetworkException {
       return const Left(NetworkFailure());
@@ -70,14 +73,10 @@ class AuthRepositoryImpl implements AuthRepository {
     File? avatarFile,
   }) async {
     try {
-      String? avatarUrl;
-      if (avatarFile != null) {
-        avatarUrl = await _remote.uploadAvatar(userId: userId, file: avatarFile);
-      }
       final user = await _remote.updateProfile(
         userId: userId,
-        displayName: displayName,
-        avatarUrl: avatarUrl,
+        displayName: displayName ?? '',
+        avatarFile: avatarFile,
       );
       return Right(user);
     } on NetworkException {

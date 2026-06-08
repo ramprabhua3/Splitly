@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/providers/app_providers.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../data/datasources/auth_remote_datasource.dart';
+import '../../data/repositories/auth_repository_impl.dart';
 import '../providers/auth_provider.dart';
+
+final _vpaSetupRepoProvider = Provider((ref) =>
+    AuthRepositoryImpl(AuthRemoteDataSource(ref.watch(supabaseClientProvider))));
 
 class VpaSetupPage extends ConsumerStatefulWidget {
   const VpaSetupPage({super.key});
@@ -29,7 +35,7 @@ class _VpaSetupPageState extends ConsumerState<VpaSetupPage> {
   }
 
   String? _validateVpa(String? value) {
-    if (value == null || value.isEmpty) return null; // optional
+    if (value == null || value.isEmpty) return null;
     final vpa = value.trim();
     if (!vpa.contains('@')) return 'Enter a valid UPI VPA (e.g. yourname@ybl)';
     if (vpa.split('@').length != 2) return 'Invalid VPA format';
@@ -48,14 +54,11 @@ class _VpaSetupPageState extends ConsumerState<VpaSetupPage> {
     final user = await ref.read(currentUserProvider.future);
     if (user == null || !mounted) return;
 
-    final result = await ref
-        .read(userVpasProvider.notifier)
-        .build()
-        .then((_) => ref.read(_authRepoProvider2).addVpa(
-              userId: user.id,
-              vpa: vpa,
-              isDefault: true,
-            ));
+    final result = await ref.read(_vpaSetupRepoProvider).addVpa(
+      userId: user.id,
+      vpa: vpa,
+      isDefault: true,
+    );
 
     if (!mounted) return;
     setState(() => _loading = false);
@@ -97,7 +100,6 @@ class _VpaSetupPageState extends ConsumerState<VpaSetupPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                // Provider suggestion chips
                 Wrap(
                   spacing: 8,
                   children: _providers
@@ -134,11 +136,3 @@ class _VpaSetupPageState extends ConsumerState<VpaSetupPage> {
     );
   }
 }
-
-// Private provider used by this page
-import '../../data/datasources/auth_remote_datasource.dart';
-import '../../data/repositories/auth_repository_impl.dart';
-import '../../../../app/providers/app_providers.dart';
-
-final _authRepoProvider2 = Provider((ref) =>
-    AuthRepositoryImpl(AuthRemoteDataSource(ref.watch(supabaseClientProvider))));

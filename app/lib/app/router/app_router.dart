@@ -46,6 +46,8 @@ abstract final class Routes {
   static const manageVpa = '/profile/vpa';
   static const notifications = '/profile/notifications';
   static const exportData = '/profile/export';
+  static const export = '/profile/export';
+  static const onboarding = '/onboarding/phone';
   static const join = '/join/:token';
 }
 

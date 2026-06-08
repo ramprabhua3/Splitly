@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' hide AuthException;
 
 import '../../../../core/constants/supabase_constants.dart';
 import '../../../../core/errors/exceptions.dart';
@@ -13,15 +13,12 @@ class AuthRemoteDataSource {
   Future<void> requestOtp(String phone) async {
     try {
       await _client.auth.signInWithOtp(phone: phone);
-    } on AuthException catch (e) {
-      throw AuthException(e.message);
+    } catch (e) {
+      throw AppAuthException(e.toString());
     }
   }
 
-  Future<UserModel> verifyOtp({
-    required String phone,
-    required String token,
-  }) async {
+  Future<UserModel> verifyOtp({required String phone, required String token}) async {
     try {
       final response = await _client.auth.verifyOTP(
         phone: phone,
@@ -29,57 +26,46 @@ class AuthRemoteDataSource {
         type: OtpType.sms,
       );
       final uid = response.user?.id;
-      if (uid == null) throw const AuthException('Verification succeeded but no user returned.');
+      if (uid == null) throw const AppAuthException('Verification succeeded but no user returned.');
       return _fetchOrCreateUser(uid, phone);
-    } on AuthException catch (e) {
-      throw OtpException(e.message);
+    } catch (e) {
+      if (e is AppAuthException) rethrow;
+      throw OtpException(e.toString());
     }
   }
 
+  Future<UserModel> getUserById(String uid) async {
+    final row = await _client.from(SupabaseConstants.usersTable).select().eq('id', uid).single();
+    return UserModel.fromJson(row);
+  }
+
   Future<UserModel> _fetchOrCreateUser(String uid, String phone) async {
-    final rows = await _client
-        .from(SupabaseConstants.usersTable)
-        .select()
-        .eq('id', uid)
-        .maybeSingle();
-
-    if (rows != null) return UserModel.fromJson(rows);
-
-    // New user — row created by DB trigger, fetch again after brief delay
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    final newRow = await _client
-        .from(SupabaseConstants.usersTable)
-        .select()
-        .eq('id', uid)
-        .single();
-    return UserModel.fromJson(newRow);
-  }
-
-  Future<void> logout() async {
-    await _client.auth.signOut();
-  }
-
-  Future<UserModel?> getCurrentUser() async {
-    final uid = _client.auth.currentUser?.id;
-    if (uid == null) return null;
-    final row = await _client
-        .from(SupabaseConstants.usersTable)
-        .select()
-        .eq('id', uid)
-        .maybeSingle();
-    return row == null ? null : UserModel.fromJson(row);
+    try {
+      final row = await _client.from(SupabaseConstants.usersTable).select().eq('id', uid).single();
+      return UserModel.fromJson(row);
+    } catch (_) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      final row = await _client.from(SupabaseConstants.usersTable).select().eq('id', uid).single();
+      return UserModel.fromJson(row);
+    }
   }
 
   Future<UserModel> updateProfile({
     required String userId,
-    String? displayName,
-    String? avatarUrl,
+    required String displayName,
+    File? avatarFile,
   }) async {
-    final updates = <String, dynamic>{};
-    if (displayName != null) updates['display_name'] = displayName;
-    if (avatarUrl != null) updates['avatar_url'] = avatarUrl;
-    updates['updated_at'] = DateTime.now().toIso8601String();
-
+    String? avatarUrl;
+    if (avatarFile != null) {
+      final path = 'avatars/$userId.jpg';
+      await _client.storage.from('avatars').upload(path, avatarFile,
+          fileOptions: const FileOptions(upsert: true));
+      avatarUrl = _client.storage.from('avatars').getPublicUrl(path);
+    }
+    final updates = {
+      'display_name': displayName,
+      if (avatarUrl != null) 'avatar_url': avatarUrl,
+    };
     final row = await _client
         .from(SupabaseConstants.usersTable)
         .update(updates)
@@ -89,34 +75,23 @@ class AuthRemoteDataSource {
     return UserModel.fromJson(row);
   }
 
-  Future<String> uploadAvatar({required String userId, required File file}) async {
-    final ext = file.path.split('.').last;
-    final path = '$userId/avatar.$ext';
-    await _client.storage.from('avatars').upload(
-          path,
-          file,
-          fileOptions: const FileOptions(upsert: true),
-        );
-    return _client.storage.from('avatars').getPublicUrl(path);
-  }
-
   Future<List<VpaModel>> getVpas(String userId) async {
     final rows = await _client
         .from(SupabaseConstants.vpasTable)
         .select()
         .eq('user_id', userId)
-        .isFilter('deleted_at', null);
+        .isFilter('deleted_at', null)
+        .order('created_at');
     return rows.map((r) => VpaModel.fromJson(r)).toList();
   }
 
   Future<VpaModel> addVpa({
     required String userId,
     required String vpa,
-    String? label,
     bool isDefault = false,
+    String? label,
   }) async {
     if (isDefault) {
-      // Clear existing default
       await _client
           .from(SupabaseConstants.vpasTable)
           .update({'is_default': false})
@@ -124,7 +99,12 @@ class AuthRemoteDataSource {
     }
     final row = await _client
         .from(SupabaseConstants.vpasTable)
-        .insert({'user_id': userId, 'vpa': vpa, 'label': label, 'is_default': isDefault})
+        .insert({
+          'user_id': userId,
+          'vpa': vpa,
+          if (label != null) 'label': label,
+          'is_default': isDefault,
+        })
         .select()
         .single();
     return VpaModel.fromJson(row);
@@ -137,10 +117,7 @@ class AuthRemoteDataSource {
         .eq('id', vpaId);
   }
 
-  Future<void> setDefaultVpa({
-    required String userId,
-    required String vpaId,
-  }) async {
+  Future<void> setDefaultVpa({required String userId, required String vpaId}) async {
     await _client
         .from(SupabaseConstants.vpasTable)
         .update({'is_default': false})
@@ -149,9 +126,5 @@ class AuthRemoteDataSource {
         .from(SupabaseConstants.vpasTable)
         .update({'is_default': true})
         .eq('id', vpaId);
-    await _client
-        .from(SupabaseConstants.usersTable)
-        .update({'default_vpa_id': vpaId})
-        .eq('id', userId);
   }
 }

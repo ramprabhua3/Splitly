@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
 
@@ -31,7 +32,7 @@ abstract final class AppTheme {
       colorScheme: colorScheme,
       scaffoldBackgroundColor:
           isDark ? AppColors.darkBackground : AppColors.background,
-      fontFamily: 'Nunito',
+      fontFamily: GoogleFonts.nunito().fontFamily,
       textTheme: TextTheme(
         displayMedium: AppTextStyles.displayMedium,
         headlineLarge: AppTextStyles.headlineLarge,
@@ -48,7 +49,7 @@ abstract final class AppTheme {
         labelSmall: AppTextStyles.labelSmall,
       ),
       // Cards
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         elevation: 3,
         shadowColor: AppColors.brandShadow,
         shape: RoundedRectangleBorder(

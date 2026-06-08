@@ -4,9 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/providers/app_providers.dart';
 import '../../../../app/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../data/datasources/auth_remote_datasource.dart';
+import '../../data/repositories/auth_repository_impl.dart';
 import '../providers/auth_provider.dart';
+
+final _profileSetupRepoProvider = Provider((ref) =>
+    AuthRepositoryImpl(AuthRemoteDataSource(ref.watch(supabaseClientProvider))));
 
 class ProfileSetupPage extends ConsumerStatefulWidget {
   const ProfileSetupPage({super.key});
@@ -40,7 +46,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     final user = await ref.read(currentUserProvider.future);
     if (user == null || !mounted) return;
 
-    final repo = ref.read(_authRepoPrivateProvider);
+    final repo = ref.read(_profileSetupRepoProvider);
     final result = await repo.updateProfile(
       userId: user.id,
       displayName: name,
@@ -126,14 +132,3 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     );
   }
 }
-
-// Private accessor so the page can call the repo directly
-final _authRepoPrivateProvider = Provider((ref) {
-  final ds = AuthRemoteDataSource(ref.watch(supabaseClientProvider));
-  return AuthRepositoryImpl(ds);
-});
-
-// Re-export for convenience
-import '../../../../app/providers/app_providers.dart';
-import '../../data/datasources/auth_remote_datasource.dart';
-import '../../data/repositories/auth_repository_impl.dart';

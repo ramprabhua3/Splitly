@@ -63,14 +63,13 @@ class SettlementsRemoteDataSource {
             payer:users!payer_id(display_name, avatar_url),
             payee:users!payee_id(display_name, avatar_url)
           ''')
-          .eq('group_id', groupId)
-          .order('initiated_at', ascending: false);
+          .eq('group_id', groupId);
 
       if (status != null) {
         query = query.eq('status', status.name);
       }
 
-      final rows = await query;
+      final rows = await query.order('created_at', ascending: false);
       return rows.map((r) => SettlementModel.fromJson(r)).toList();
     } catch (e) {
       throw ServerException(code: 'GET_SETTLEMENTS_FAILED', message: e.toString());

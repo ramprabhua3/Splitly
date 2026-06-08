@@ -8,13 +8,14 @@ final class NetworkException extends AppException {
 }
 
 final class ServerException extends AppException {
-  const ServerException({required this.code, required super.message, this.statusCode});
+  const ServerException({required this.code, required String message, this.statusCode})
+      : super(message);
   final String code;
   final int? statusCode;
 }
 
-final class AuthException extends AppException {
-  const AuthException([super.message = 'Authentication failed.']);
+final class AppAuthException extends AppException {
+  const AppAuthException([super.message = 'Authentication failed.']);
 }
 
 final class OtpException extends AppException {
@@ -35,7 +36,7 @@ final class ValidationException extends AppException {
 }
 
 final class OcrException extends AppException {
-  const OcrException({required super.message, required this.confidence});
+  const OcrException({required String message, required this.confidence}) : super(message);
   final double confidence;
 }
 

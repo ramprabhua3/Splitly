@@ -13,7 +13,7 @@ final class NetworkFailure extends Failure {
 }
 
 final class ServerFailure extends Failure {
-  const ServerFailure({required super.message, this.code, this.statusCode});
+  const ServerFailure({required String message, this.code, this.statusCode}) : super(message);
   final String? code;
   final int? statusCode;
 
@@ -46,7 +46,7 @@ final class ValidationFailure extends Failure {
 }
 
 final class OcrFailure extends Failure {
-  const OcrFailure({required super.message, required this.confidence});
+  const OcrFailure({required String message, required this.confidence}) : super(message);
   final double confidence;
 
   bool get isUnusable => confidence < 0.40;

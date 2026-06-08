@@ -54,13 +54,11 @@ class ExpensesRemoteDataSource {
           .from(SupabaseConstants.expensesTable)
           .select('''
             *,
-            expense_splits(user_id, owed_amount, paid_amount, settled_at),
+            expense_splits(user_id, amount, is_settled, settled_at),
             expense_attachments(id, type)
           ''')
           .eq('group_id', groupId)
-          .isFilter('deleted_at', null)
-          .order('expense_date', ascending: false)
-          .range(offset, offset + limit - 1);
+          .isFilter('deleted_at', null);
 
       if (category != null) {
         query = query.eq('category', category.name);
@@ -72,7 +70,9 @@ class ExpensesRemoteDataSource {
         query = query.lte('expense_date', dateTo.toIso8601String().split('T').first);
       }
 
-      final rows = await query;
+      final rows = await query
+          .order('expense_date', ascending: false)
+          .range(offset, offset + limit - 1);
       return rows.map((r) => ExpenseModel.fromJson(r)).toList();
     } catch (e) {
       throw ServerException(code: 'GET_EXPENSES_FAILED', message: e.toString());
